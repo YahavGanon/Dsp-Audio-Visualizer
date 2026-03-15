@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DSP Audio Visualizer & Filter</title>
+    <style>
+        body {
+            background-color: #121212;
+            color: #00ffcc;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 40px;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            text-shadow: 0 0 10px rgba(0, 255, 204, 0.5);
+            margin-bottom: 10px;
+        }
+
+        .controls {
+            margin: 25px 0;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        button {
+            background-color: #1e1e1e;
+            color: #00ffcc;
+            border: 2px solid #00ffcc;
+            padding: 12px 24px;
+            font-size: 1rem;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        button:hover {
+            background-color: #00ffcc;
+            color: #121212;
+            box-shadow: 0 0 15px #00ffcc;
+            transform: translateY(-2px);
+        }
+
+        canvas {
+            background-color: #0a0a0a;
+            border: 2px solid #333;
+            border-radius: 12px;
+            box-shadow: 0 0 25px rgba(0, 255, 204, 0.15);
+        }
+
+        .signature {
+            position: fixed;
+            bottom: 15px;
+            right: 20px;
+            font-size: 0.9rem;
+            color: #00ffcc;
+            opacity: 0.6;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <h1>Real-Time DSP Analyzer</h1>
+    
+    <div class="controls">
+        <button onclick="startAudio()">🎙️ Start Microphone</button>
+        <button onclick="setFilter('allpass')">All-Pass (Normal)</button>
+        <button onclick="setFilter('lowpass')">Low-Pass Filter</button>
+        <button onclick="setFilter('highpass')">High-Pass Filter</button>
+    </div>
+
+    <canvas id="visualizer" width="800" height="400"></canvas>
+
+    <div class="signature">Created by Yahav Ganon</div>
+
+    <script>
+        let audioContext;
+        let analyser;
+        let biquadFilter;
+        let dataArray;
+        let canvas = document.getElementById('visualizer');
+        let ctx = canvas.getContext('2d');
+
+        async function startAudio() {
+            if (audioContext) return; 
+
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const source = audioContext.createMediaStreamSource(stream);
+
+            biquadFilter = audioContext.createBiquadFilter();
+            biquadFilter.type = "allpass"; 
+            biquadFilter.frequency.value = 1000; 
+
+            analyser = audioContext.createAnalyser();
+            analyser.fftSize = 256; 
+            
+            source.connect(biquadFilter);
+            biquadFilter.connect(analyser);
+
+            const bufferLength = analyser.frequencyBinCount;
+            dataArray = new Uint8Array(bufferLength);
+
+            draw();
+        }
+
+        function setFilter(type) {
+            if (!biquadFilter) return;
+            biquadFilter.type = type;
+        }
+
+        function draw() {
+            requestAnimationFrame(draw);
+            analyser.getByteFrequencyData(dataArray);
+
+            ctx.fillStyle = '#0a0a0a'; 
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            let barWidth = (canvas.width / dataArray.length) * 2.5;
+            let barHeight;
+            let x = 0;
+
+            for(let i = 0; i < dataArray.length; i++) {
+                barHeight = dataArray[i];
+                
+                ctx.fillStyle = `rgb(0, ${barHeight + 100}, 200)`;
+                
+                ctx.fillRect(x, canvas.height - barHeight, barWidth, barHeight);
+                x += barWidth + 2; 
+            }
+        }
+    </script>
+</body>
+</html>
